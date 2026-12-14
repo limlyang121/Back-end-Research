@@ -39,3 +39,6 @@ build/
 secrets/
 *serviceAccount*.json
 *client_secret*.json
+
+### Leftover local database files (never commit) ###
+.localdb/
