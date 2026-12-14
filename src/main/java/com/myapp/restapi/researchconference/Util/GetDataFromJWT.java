@@ -4,12 +4,15 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public class GetDataFromJWT {
 
-    private final String SECRET_KEY = "SomeRandomStringalsdjsadjsadlksajdlkasjdlakjdlajdadjalkdjalsdjaiwjdaildjslk";
+    // Same key as JwtUtil, from the JWT_SECRET environment variable
+    @Value("${jwt.secret}")
+    private String SECRET_KEY;
 
     @Autowired
     public GetDataFromJWT() {

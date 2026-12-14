@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets (never commit these) ###
+.env
+.env.*
+!.env.example
+secrets/
+*serviceAccount*.json
+*client_secret*.json

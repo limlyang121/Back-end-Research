@@ -1,0 +1,26 @@
+# Local development database.
+#   Start:  wsl docker compose up -d        (run in this folder)
+#   Stop:   wsl docker compose down
+#   Reset (wipe data, re-run docker/db/*.sql):  wsl docker compose down -v
+# User and password come from .env (DB_USERNAME / DB_PASSWORD).
+services:
+  postgres:
+    image: postgres:15
+    container_name: research-postgres
+    environment:
+      POSTGRES_DB: research
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "5433:5432"   # 5433 on your PC, because the PostgreSQL installed on Windows already uses 5432
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/db:/docker-entrypoint-initdb.d:ro   # creates tables + demo users on first start
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d research"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

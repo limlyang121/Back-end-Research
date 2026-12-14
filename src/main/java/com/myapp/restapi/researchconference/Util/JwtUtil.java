@@ -4,6 +4,7 @@ import com.myapp.restapi.researchconference.entity.CustomUserDetails;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
@@ -15,7 +16,9 @@ import java.util.function.Function;
 
 @Service
 public class JwtUtil {
-    private String SECRET_KEY = "SomeRandomStringalsdjsadjsadlksajdlkasjdlakjdlajdadjalkdjalsdjaiwjdaildjslk";
+    // Base64-encoded key, supplied through the JWT_SECRET environment variable
+    @Value("${jwt.secret}")
+    private String SECRET_KEY;
 
     public String extractUserName(String token){
         return extractClaim(token, Claims::getSubject);

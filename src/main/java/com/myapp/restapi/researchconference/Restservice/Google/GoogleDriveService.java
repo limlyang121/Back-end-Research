@@ -8,38 +8,95 @@ import com.google.api.services.drive.Drive;
 import com.google.api.services.drive.DriveScopes;
 import com.google.api.services.drive.model.File;
 import com.google.api.services.drive.model.FileList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 @Service
 public class GoogleDriveService {
+    private static final Logger log = LoggerFactory.getLogger(GoogleDriveService.class);
     private static final String APPLICATION_NAME = "google-drive-demo";
-    private static final String SERVICE_ACCOUNT_EMAIL = "service-account@valencia-384403.iam.gserviceaccount.com";
-    private static final String SERVICE_ACCOUNT_JSON_FILE_PATH = "classpath:/serviceAccount.json";
+    // Used when GOOGLE_DRIVE_FOLDER_ID is empty: the app finds or creates this folder in My Drive
+    private static final String DEFAULT_ROOT_FOLDER_NAME = "ResearchConference";
 
-    private static final String parentFolderId = "1aFIZ3sw9h159h8A46CwsKW1DG3OA7_8k";
     private final HttpTransport httpTransport;
     private final JsonFactory jsonFactory;
+    private final String clientId;
+    private final String clientSecret;
+    private final String refreshToken;
+    private final String serviceAccountJson;
+    private final Resource serviceAccountFile;
     private final Drive drive;
+    private String parentFolderId;
 
 
     @Autowired
-    public GoogleDriveService(HttpTransport httpTransport, JsonFactory jsonFactory) throws GeneralSecurityException, IOException {
+    public GoogleDriveService(HttpTransport httpTransport, JsonFactory jsonFactory,
+                              @Value("${google.drive.client-id}") String clientId,
+                              @Value("${google.drive.client-secret}") String clientSecret,
+                              @Value("${google.drive.refresh-token}") String refreshToken,
+                              @Value("${google.drive.folder-id}") String folderId,
+                              @Value("${google.drive.service-account-json}") String serviceAccountJson,
+                              @Value("${google.drive.service-account-file}") Resource serviceAccountFile)
+            throws GeneralSecurityException, IOException {
         this.httpTransport = httpTransport;
         this.jsonFactory = jsonFactory;
+        this.clientId = clientId;
+        this.clientSecret = clientSecret;
+        this.refreshToken = refreshToken;
+        this.parentFolderId = folderId.isBlank() ? null : folderId;
+        this.serviceAccountJson = serviceAccountJson;
+        this.serviceAccountFile = serviceAccountFile;
         this.drive = getDriveService();
     }
 
+    // Folder that holds the "User N" folders; created on first upload if not configured
+    private synchronized String parentFolderId() throws IOException {
+        if (parentFolderId == null) {
+            parentFolderId = createSubFolder("root", DEFAULT_ROOT_FOLDER_NAME);
+        }
+        return parentFolderId;
+    }
+
+    // The key comes from GOOGLE_SERVICE_ACCOUNT_JSON (the JSON itself) if set, otherwise from the key file
+    private InputStream openServiceAccountKey() throws IOException {
+        if (serviceAccountJson != null && !serviceAccountJson.isBlank()) {
+            return new ByteArrayInputStream(serviceAccountJson.getBytes(StandardCharsets.UTF_8));
+        }
+        if (!serviceAccountFile.exists()) {
+            throw new FileNotFoundException("Google service account key not found at '" + serviceAccountFile.getDescription()
+                    + "'. Set GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_SERVICE_ACCOUNT_FILE, or place the key at secrets/serviceAccount.json");
+        }
+        return serviceAccountFile.getInputStream();
+    }
+
     private Drive getDriveService() throws GeneralSecurityException, IOException {
-        GoogleCredential credential = GoogleCredential.fromStream(Objects.requireNonNull(getClass().getResourceAsStream("/serviceAccount.json")))
-                .createScoped(Collections.singleton(DriveScopes.DRIVE_FILE));
+        GoogleCredential credential;
+        if (!refreshToken.isBlank()) {
+            // OAuth: act as a real Google account (works with a normal Gmail Drive)
+            credential = new GoogleCredential.Builder()
+                    .setTransport(httpTransport)
+                    .setJsonFactory(jsonFactory)
+                    .setClientSecrets(clientId, clientSecret)
+                    .build();
+            credential.setRefreshToken(refreshToken);
+        } else {
+            // Service account (new service accounts cannot store files in a normal My Drive)
+            try (InputStream in = openServiceAccountKey()) {
+                credential = GoogleCredential.fromStream(in)
+                        .createScoped(Collections.singleton(DriveScopes.DRIVE_FILE));
+            }
+        }
         return new Drive.Builder(httpTransport, jsonFactory, credential)
                 .setHttpRequestInitializer(credential)
                 .setApplicationName(APPLICATION_NAME)
@@ -72,7 +129,7 @@ public class GoogleDriveService {
 
             // Create the subfolder
             String subFolderName = "User "+userID;
-            String subFolderId = createSubFolder(parentFolderId, subFolderName);
+            String subFolderId = createSubFolder(parentFolderId(), subFolderName);
 
             // Upload the file to the subfolder
             File fileMetadata = new File();
@@ -86,6 +143,7 @@ public class GoogleDriveService {
             return uploadedFile.getId();
 
         }catch (Exception e){
+            log.error("Google Drive upload failed", e);
             return null;
         }
 

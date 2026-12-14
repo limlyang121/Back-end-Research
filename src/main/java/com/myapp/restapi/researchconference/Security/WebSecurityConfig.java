@@ -6,6 +6,7 @@ import com.myapp.restapi.researchconference.Restservice.Impl.MyUserDetails;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -36,15 +37,23 @@ public class WebSecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+        // Paths need a leading "/", and several roles need hasAnyAuthority(...):
+        // hasAuthority("A, B") means one role literally named "A, B".
+        // The @PreAuthorize annotations on controllers are NOT active (no @EnableMethodSecurity),
+        // so every role rule must be here.
         httpSecurity.authorizeHttpRequests((request) ->
                         request.requestMatchers("/api/auth/**").permitAll()
-                                .requestMatchers("/").permitAll()
+                                .requestMatchers("/", "/error").permitAll()
                                 .requestMatchers(SWAGGER_PATHS).permitAll()
-                                .requestMatchers("/api/users/**").hasAuthority("ADMIN")
-                                .requestMatchers("api/papers/**").hasAuthority("AUTHOR, REVIEWER, CONFERENCE")
-                                .requestMatchers("api/bids/**").hasAuthority("REVIEWER, CONFERENCE")
-                                .requestMatchers("api/reviews/**").hasAuthority("AUTHOR, REVIEWER, CONFERENCE")
-                                .requestMatchers("api/blacklist/**").hasAuthority("REVIEWER")
+                                // Everything in UserRest is admin-only (it was meant to be via @PreAuthorize)
+                                .requestMatchers("/api/users/**", "/api/TotalUsers", "/api/reset/password").hasAuthority("ADMIN")
+                                // Any logged-in user may read roles; only admins may change them
+                                .requestMatchers(HttpMethod.GET, "/api/roles/**").authenticated()
+                                .requestMatchers("/api/roles/**").hasAuthority("ADMIN")
+                                .requestMatchers("/api/papers/**").hasAnyAuthority("AUTHOR", "REVIEWER", "CONFERENCE")
+                                .requestMatchers("/api/bids/**").hasAnyAuthority("REVIEWER", "CONFERENCE")
+                                .requestMatchers("/api/reviews/**").hasAnyAuthority("AUTHOR", "REVIEWER", "CONFERENCE")
+                                .requestMatchers("/api/blacklist/**").hasAuthority("REVIEWER")
                                 .anyRequest().authenticated())
                 .cors().configurationSource(corsConfigurationSource())
                 .and()

@@ -44,8 +44,29 @@ Run this line if material/ui is causing problem
 For PostgreSQL set-up, can skip since i'm already hosting in render    
 but since it a free tier, speed might be slower than Local  
 To setup locally, just need to grab the script name ```postgreSQL.sql``` in the project and use it.     
-and change the datasource url, username and password in application properties  
-![image](https://user-images.githubusercontent.com/103249985/235494341-8a9b3604-01e9-4e89-830d-cce8914eabe0.png)  
+
+***Configuration / secrets***   
+
+No credentials are stored in the repository. They are read from environment variables:   
+
+| Variable | Purpose |
+|---|---|
+| `DB_URL` | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/research` |
+| `DB_USERNAME` / `DB_PASSWORD` | Database login |
+| `JWT_SECRET` | Base64 key for signing JWTs (`openssl rand -base64 48`) |
+| `GOOGLE_SERVICE_ACCOUNT_FILE` | Optional. Location of the Google service-account key; defaults to `file:secrets/serviceAccount.json` |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | Optional. The whole service-account key JSON as one variable (for hosts without secret files, e.g. Heroku). Takes priority over the file |
+
+For local development:   
+1. Copy `.env.example` to `.env` and fill in the values (`.env` is git-ignored).   
+2. Put the Google service-account key at `secrets/serviceAccount.json` (git-ignored).   
+3. Run ```./mvnw spring-boot:run``` from the project root.   
+
+In production (e.g. Render), set the same variables in the host's environment settings and
+upload the key as a Secret File, then set `GOOGLE_SERVICE_ACCOUNT_FILE=file:/etc/secrets/serviceAccount.json`
+(on Heroku, set `GOOGLE_SERVICE_ACCOUNT_JSON` to the key file's contents instead).   
+
+Tests use an in-memory H2 database and need no secrets: ```./mvnw verify```   
 
 
 
