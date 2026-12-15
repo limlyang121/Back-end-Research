@@ -22,16 +22,16 @@ Server:
 Other:  
 [DTO, Git, Maven]  
 Hosting:
-[Heroku, Render]
+[VPS (Contabo), Docker Compose, Caddy, GitHub Actions, GitHub Container Registry]
 Documentation:   
 [Swagger]
 
 
 Google Drive Link :  
-https://drive.google.com/drive/folders/1aFIZ3sw9h159h8A46CwsKW1DG3OA7_8k?usp=share_link  
+https://shorturl.at/u9uNS  
 
 **Install**  
-1. Java just run Maven with ```./mvnw spring-boot:run```  
+1. Back end: needs JDK 17 and a database (see *Local development* below), then run ```./mvnw spring-boot:run```  
 2. For React.js, Run   
 ```npm install``` lastly, run with  ```npm start```   
 Run this line if material/ui is causing problem   
@@ -39,34 +39,62 @@ Run this line if material/ui is causing problem
 ```npm install``` lastly, run with  ```npm start```   
 
 
-***Set up***   
+***Local development (back end)***   
 
-For PostgreSQL set-up, can skip since i'm already hosting in render    
-but since it a free tier, speed might be slower than Local  
-To setup locally, just need to grab the script name ```postgreSQL.sql``` in the project and use it.     
+1. Use **JDK 17**. Newer JDKs (23+) turn off annotation processing, so Lombok doesn't run and the build fails with hundreds of "cannot find symbol" errors. Point `JAVA_HOME` at a JDK 17 before running `mvnw`.
+2. Copy `.env.example` to `.env` (git-ignored) and fill in the values (see *Configuration / secrets* below).
+   For the local database use `DB_URL=jdbc:postgresql://localhost:5433/research`.
+3. Start PostgreSQL in Docker from the project root: ```docker compose up -d``` (on Windows: ```wsl docker compose up -d```).
+   It listens on port 5433, because a PostgreSQL installed on Windows usually already uses 5432.
+   The first start creates the tables and demo data from `docker/db/01-schema.sql` and `docker/db/02-seed.sql`.
+   To wipe it and load the demo data again: ```docker compose down -v``` then ```docker compose up -d```.
+4. Run the API: ```./mvnw spring-boot:run``` (http://localhost:8080). API docs: http://localhost:8080/swagger-ui.html
+5. Run the tests: ```./mvnw verify```. They use an in-memory H2 database and need no secrets and no Docker.
+
+Demo accounts in the local database (password `1234` for all): `admin`, `author`, `reviewer`, `conference`, and `reviewer2` to `reviewer6`.   
+The demo papers' PDFs are in the project owner's Google Drive, so reading or downloading them only works with the owner's Google credentials.   
 
 ***Configuration / secrets***   
 
-No credentials are stored in the repository. They are read from environment variables:   
+No credentials are stored in the repository. They are read from environment variables (locally from `.env`):   
 
 | Variable | Purpose |
 |---|---|
-| `DB_URL` | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/research` |
-| `DB_USERNAME` / `DB_PASSWORD` | Database login |
+| `DB_URL` | JDBC URL. Local Docker database: `jdbc:postgresql://localhost:5433/research` |
+| `DB_USERNAME` / `DB_PASSWORD` | Database login. `docker-compose.yml` also uses them to create the local database |
 | `JWT_SECRET` | Base64 key for signing JWTs (`openssl rand -base64 48`) |
-| `GOOGLE_SERVICE_ACCOUNT_FILE` | Optional. Location of the Google service-account key; defaults to `file:secrets/serviceAccount.json` |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Optional. The whole service-account key JSON as one variable (for hosts without secret files, e.g. Heroku). Takes priority over the file |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth client from Google Cloud Console (Drive API) |
+| `GOOGLE_REFRESH_TOKEN` | Refresh token for the Google account whose Drive stores the PDFs. When set, the service-account settings below are ignored |
+| `GOOGLE_DRIVE_FOLDER_ID` | Optional. Folder for uploads. Leave empty and the app creates a "ResearchConference" folder in My Drive |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_SERVICE_ACCOUNT_FILE` | Older alternative to OAuth: a service-account key, as JSON in a variable or as a file (default `file:secrets/serviceAccount.json`). Only works with old service accounts or Shared Drives |
+| `PORT` | Optional. HTTP port, default 8080 |
 
-For local development:   
-1. Copy `.env.example` to `.env` and fill in the values (`.env` is git-ignored).   
-2. Put the Google service-account key at `secrets/serviceAccount.json` (git-ignored).   
-3. Run ```./mvnw spring-boot:run``` from the project root.   
+***Deployment***   
 
-In production (e.g. Render), set the same variables in the host's environment settings and
-upload the key as a Secret File, then set `GOOGLE_SERVICE_ACCOUNT_FILE=file:/etc/secrets/serviceAccount.json`
-(on Heroku, set `GOOGLE_SERVICE_ACCOUNT_JSON` to the key file's contents instead).   
+The API runs on a VPS in Docker, with Caddy in front for HTTPS.   
 
-Tests use an in-memory H2 database and need no secrets: ```./mvnw verify```   
+1. Every push to `main` runs **CI** (`.github/workflows/ci.yml`): build and all tests.
+2. When CI passes, **Deploy** (`.github/workflows/deploy.yml`) builds the Docker image, pushes it to `ghcr.io/limlyang121/back-end-research:main`,
+   then over SSH writes the server's `.env` from the GitHub secrets and restarts the containers (`docker compose up -d conference-db conference-api`).
+
+GitHub secrets the deploy needs: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_DRIVE_FOLDER_ID`.   
+The server's `.env` is rewritten on every deploy, so change secrets in GitHub, not on the server.
+`DB_URL` is not one of them: the compose file on the server points it at the `conference-db` container.   
+Caddy doesn't need a restart after a deploy, only after its own configuration changes.   
+
+***Roles and permissions***   
+
+Role rules are in `Security/WebSecurityConfig.java` (the `@PreAuthorize` annotations on controllers are **not** active).
+Ownership checks are in the services and use the user ID from the login token, never an ID from the request body.   
+
+- **Admin**: manage users and roles. The demo accounts (user IDs 1–4) can't be updated, deactivated, deleted or have their password reset. Updating a user never changes the password; use reset password for that.
+- **Author**: upload papers; edit and delete only their own papers; read the reviews of their own papers.
+- **Reviewer**: bid on papers, withdraw their own bids, hide papers; write a review only for their own accepted bid, and edit only their own reviews.
+- **Conference**: accept, reject, cancel or remove bids; read all reviews of a paper; close bidding and accept or reject a paper once it has at least 5 reviews.
+- **Any logged-in user**: read the role list and their own profile.
+
+The API never returns password hashes.   
 
 
 
