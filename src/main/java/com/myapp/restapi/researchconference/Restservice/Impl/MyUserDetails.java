@@ -13,6 +13,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
@@ -26,7 +27,11 @@ public class MyUserDetails implements UserDetailsService {
         this.userRepo = userRepo;
     }
 
+    // JwtRequestFilter calls this before Spring MVC, outside any transaction. Without one, the
+    // EntityManager used by findByUserName (uniqueResultOptional) is never closed and its
+    // connection never goes back to the pool: one leaked connection per request.
     @Override
+    @Transactional(readOnly = true)
     public CustomUserDetails loadUserByUsername(String username) throws UsernameNotFoundException, RuntimeException {
         User user = userRepo.findByUserName(username);
         if (user == null){
