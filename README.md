@@ -1,9 +1,3 @@
-The reason for few commit is because i create new repo when i want to upload   
-to check all my commit (from start until my first commit in here), please check   
-https://github.com/limlyang121/Research_Conference   
-
-
-
 # MyProject
  Practicing Coding (Full Stack).
 
