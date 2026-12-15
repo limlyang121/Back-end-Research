@@ -141,7 +141,8 @@ public class GoogleDriveService {
             return uploadedFile.getId();
 
         }catch (Exception e){
-            // ... keep your existing catch block as-is
+            log.error("Google Drive upload failed", e);
+            return null;
         } finally {
             if (myFile != null) {
                 myFile.delete();
