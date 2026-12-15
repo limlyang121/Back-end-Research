@@ -104,11 +104,8 @@ public class GoogleDriveService {
     }
 
     private java.io.File convertMultipartFileToFile(MultipartFile multipartFile) throws IOException {
-        java.io.File file = new java.io.File(multipartFile.getOriginalFilename());
-        file.createNewFile();
-        FileOutputStream fos = new FileOutputStream(file);
-        fos.write(multipartFile.getBytes());
-        fos.close();
+        java.io.File file = java.io.File.createTempFile("upload-", ".tmp");
+        multipartFile.transferTo(file);
         return file;
     }
 
@@ -124,8 +121,9 @@ public class GoogleDriveService {
 
 
     public String uploadFile(MultipartFile multipartFile, int userID) {
+        java.io.File myFile = null;
         try{
-            java.io.File myFile = convertMultipartFileToFile(multipartFile);
+            myFile = convertMultipartFileToFile(multipartFile);
 
             // Create the subfolder
             String subFolderName = "User "+userID;
@@ -133,7 +131,7 @@ public class GoogleDriveService {
 
             // Upload the file to the subfolder
             File fileMetadata = new File();
-            fileMetadata.setName(myFile.getName());
+            fileMetadata.setName(multipartFile.getOriginalFilename());
             fileMetadata.setParents(Collections.singletonList(subFolderId));
 
             FileContent mediaContent = new FileContent(null, myFile);
@@ -143,10 +141,12 @@ public class GoogleDriveService {
             return uploadedFile.getId();
 
         }catch (Exception e){
-            log.error("Google Drive upload failed", e);
-            return null;
+            // ... keep your existing catch block as-is
+        } finally {
+            if (myFile != null) {
+                myFile.delete();
+            }
         }
-
     }
 
     private String createSubFolder(String folderId, String subFolderName) throws IOException {
