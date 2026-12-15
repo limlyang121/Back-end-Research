@@ -1,0 +1,9 @@
+target
+.env
+.env.*
+secrets
+.localdb
+.git
+.github
+docker
+*.md
