@@ -29,8 +29,8 @@ public class BlacklistRestServiceImpl implements BlacklistRestService {
 
     @Override
     @Transactional
-    public boolean addBlackList(BlacklistPaper blacklistPaper) {
-        BlacklistPaper myData =  setUpData(blacklistPaper);
+    public boolean addBlackList(BlacklistPaper blacklistPaper, int reviewerID) {
+        BlacklistPaper myData =  setUpData(blacklistPaper, reviewerID);
         if (myData != null){
             return blacklistDAO.addBlackList(myData);
         }
@@ -39,17 +39,17 @@ public class BlacklistRestServiceImpl implements BlacklistRestService {
 
     @Override
     @Transactional
-    public boolean deleteBlackList(BlacklistPaper blacklistPaper) {
-        BlacklistPaper myData =  setUpData(blacklistPaper);
+    public boolean deleteBlackList(BlacklistPaper blacklistPaper, int reviewerID) {
+        BlacklistPaper myData =  setUpData(blacklistPaper, reviewerID);
         if (myData != null){
             return blacklistDAO.deleteBlackList(myData);
         }
         return false;
     }
 
-    private BlacklistPaper setUpData(BlacklistPaper blacklistPaper){
+    private BlacklistPaper setUpData(BlacklistPaper blacklistPaper, int reviewerID){
         Optional<Paper> paperOptional = paperDAO.findPaperByID(blacklistPaper.getPaper().getPaperID());
-        Optional<Reviewer> reviewerOptional = reviewerDAO.findByID(blacklistPaper.getReviewer().getReviewerID());
+        Optional<Reviewer> reviewerOptional = reviewerDAO.findByID(reviewerID);
         if (paperOptional.isPresent() && reviewerOptional.isPresent()) {
             BlacklistPaperID id = new BlacklistPaperID(reviewerOptional.get().getReviewerID(), paperOptional.get().getPaperID());
             blacklistPaper.setId(id);

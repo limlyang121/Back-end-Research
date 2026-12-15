@@ -6,6 +6,8 @@ import com.myapp.restapi.researchconference.DAO.Interface.PaperDAO;
 import com.myapp.restapi.researchconference.DAO.Interface.PublishDAO;
 import com.myapp.restapi.researchconference.DTO.PaperDTO;
 import com.myapp.restapi.researchconference.DTO.PublishDTO;
+import com.myapp.restapi.researchconference.Exception.NoDataFoundException;
+import com.myapp.restapi.researchconference.Exception.PrivilegesUserException;
 import com.myapp.restapi.researchconference.Restservice.Interface.PublishRestService;
 import com.myapp.restapi.researchconference.entity.Bid.Bid;
 import com.myapp.restapi.researchconference.entity.Paper.Paper;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class PublishRestServiceImpl implements PublishRestService {
@@ -53,12 +56,14 @@ public class PublishRestServiceImpl implements PublishRestService {
     @Override
     @Transactional
     public boolean readyPaper(int paperID) {
+        checkEnoughReviews(paperID);
         return paperDAO.readyPaper(paperID);
     }
 
     @Override
     @Transactional
     public boolean acceptPaper(int paperID) {
+        checkEnoughReviews(paperID);
         boolean success = paperDAO.acceptPaper(paperID);
         if (success){
             if (blacklistDAO.deleteBlackListAssociatedWithSpecifiedPaperID(paperID))
@@ -70,11 +75,23 @@ public class PublishRestServiceImpl implements PublishRestService {
     @Override
     @Transactional
     public boolean rejectPaper(int paperID) {
+        checkEnoughReviews(paperID);
         boolean success = paperDAO.rejectPaper(paperID);
         if (success){
             if  (blacklistDAO.deleteBlackListAssociatedWithSpecifiedPaperID(paperID))
                 return bidDAO.deleteRejectedBidOncePaperPublish(paperID);
         }
         return false;
+    }
+
+    // A paper needs at least 5 reviews before bidding closes or it is accepted/rejected
+    private void checkEnoughReviews(int paperID) {
+        Optional<Paper> paperOptional = paperDAO.findPaperByID(paperID);
+        if (paperOptional.isEmpty()) {
+            throw new NoDataFoundException("Paper not exist");
+        }
+        if (paperOptional.get().getReviewedTimes() < 5) {
+            throw new PrivilegesUserException("Paper needs at least 5 reviews");
+        }
     }
 }

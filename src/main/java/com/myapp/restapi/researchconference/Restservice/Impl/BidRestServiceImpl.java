@@ -4,6 +4,7 @@ import com.myapp.restapi.researchconference.DAO.Interface.BidDAO;
 import com.myapp.restapi.researchconference.DAO.Interface.PaperDAO;
 import com.myapp.restapi.researchconference.DAO.Interface.ReviewerDAO;
 import com.myapp.restapi.researchconference.DTO.BidDTO;
+import com.myapp.restapi.researchconference.Exception.IllegalAccessException;
 import com.myapp.restapi.researchconference.Restservice.Interface.BidRestService;
 import com.myapp.restapi.researchconference.entity.Bid.Bid;
 import com.myapp.restapi.researchconference.entity.Paper.Paper;
@@ -58,8 +59,8 @@ public class BidRestServiceImpl implements BidRestService {
 
     @Override
     @Transactional
-    public List<BidDTO> findMyCompletedBid(int reviewerID) {
-        List<Bid> bid = bidDAO.findMyCompletedBid(reviewerID);
+    public List<BidDTO> findMyCompletedBid(int reviewerID, int pageNumber) {
+        List<Bid> bid = bidDAO.findMyCompletedBid(reviewerID, pageNumber);
         return BidDTO.DTOList(bid);
     }
 
@@ -72,10 +73,12 @@ public class BidRestServiceImpl implements BidRestService {
 
     @Override
     @Transactional
-    public BidDTO addBid(Bid bid) {
+    public BidDTO addBid(Bid bid, int reviewerID) {
         Optional<Paper> paperOptional = paperDAO.findPaperByID(bid.getPaper().getPaperID());
-        Optional<Reviewer> reviewerOptional = reviewerDAO.findByID(bid.getReviewer().getReviewerID());
+        Optional<Reviewer> reviewerOptional = reviewerDAO.findByID(reviewerID);
         if (paperOptional.isPresent() && reviewerOptional.isPresent()){
+            // Always a new bid: addBid() uses merge, so a bidID from the body would overwrite that bid
+            bid.setBidID(0);
             bid.setPaper(paperOptional.get());
             bid.setReviewer(reviewerOptional.get());
             bid.setStatus("Pending");
@@ -88,7 +91,16 @@ public class BidRestServiceImpl implements BidRestService {
 
     @Override
     @Transactional
-    public boolean deleteBid(int bidID) {
+    public boolean deleteBid(int bidID, int reviewerID, boolean isConference) throws IllegalAccessException {
+        if (!isConference){
+            Optional<Bid> bidOptional = bidDAO.findBidByID(bidID);
+            if (bidOptional.isEmpty()){
+                return false;
+            }
+            if (bidOptional.get().getReviewer().getReviewerID() != reviewerID){
+                throw new IllegalAccessException("You can't delete other reviewer bid");
+            }
+        }
         return bidDAO.deleteBid(bidID);
     }
 

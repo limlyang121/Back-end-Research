@@ -3,6 +3,7 @@ package com.myapp.restapi.researchconference.entity.Admin;
 import com.fasterxml.jackson.annotation.JsonFilter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import lombok.*;
@@ -23,6 +24,8 @@ public class User  {
     @Column(name = "username")
     private String userName;
     @Column(name = "password")
+    // Read from request bodies, never written to responses
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     @ManyToOne (cascade =

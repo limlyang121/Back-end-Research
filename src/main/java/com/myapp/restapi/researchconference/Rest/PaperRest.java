@@ -122,8 +122,9 @@ public class PaperRest {
     }
 
     @PutMapping("papers/{paperID}")
-    public ResponseEntity<String> update(@RequestBody Paper paper, @PathVariable int paperID){
-        Paper temp = papersRestService.update(paper, paperID);
+    public ResponseEntity<String> update(@RequestBody Paper paper, @PathVariable int paperID, HttpServletRequest request) throws IllegalAccessException {
+        int userID = getDataFromJWT.getID(request);
+        Paper temp = papersRestService.update(paper, paperID, userID);
         if (temp != null){
             return ResponseEntity.ok("Successfully Update the Paper");
         }else{

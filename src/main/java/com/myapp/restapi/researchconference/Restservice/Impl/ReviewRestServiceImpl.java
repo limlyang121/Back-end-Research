@@ -93,12 +93,18 @@ public class ReviewRestServiceImpl implements ReviewRestService {
 
     @Override
     @Transactional
-    public Review addReview(Review review) {
+    public Review addReview(Review review, int reviewerID) throws IllegalAccessException {
         Date currentTime = new Date();
         review.setReviewDate(currentTime);
         Optional<Bid> bid = bidDAO.findBidByID(review.getBid().getBidID());
         boolean success = false;
         if (bid.isPresent()){
+            if (bid.get().getReviewer().getReviewerID() != reviewerID){
+                throw new IllegalAccessException("You can't review a bid that belongs to other reviewer");
+            }
+            if (!"Accept".equals(bid.get().getStatus())){
+                throw new IllegalAccessException("You can only review a bid that has been accepted");
+            }
             review.setBid(bid.get());
             review =  reviewDAO.addReview(review);
             success = bidDAO.completeBid(review.getBid().getBidID());
@@ -113,10 +119,13 @@ public class ReviewRestServiceImpl implements ReviewRestService {
 
     @Override
     @Transactional
-    public Review updateReview(Review review) {
+    public Review updateReview(Review review, int reviewerID) throws IllegalAccessException {
         Optional<Review> reviewDataOptional = reviewDAO.findReviewByID(review.getReviewID());
         if (reviewDataOptional.isPresent()){
             Review reviewData = reviewDataOptional.get();
+            if (reviewData.getBid().getReviewer().getReviewerID() != reviewerID){
+                throw new IllegalAccessException("You can't update other people review");
+            }
             reviewData.setRate(review.getRate());
             reviewData.setComment(review.getComment());
             reviewData.setReviewDate(new Date());

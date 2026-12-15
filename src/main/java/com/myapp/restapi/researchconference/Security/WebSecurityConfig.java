@@ -50,8 +50,19 @@ public class WebSecurityConfig {
                                 // Any logged-in user may read roles; only admins may change them
                                 .requestMatchers(HttpMethod.GET, "/api/roles/**").authenticated()
                                 .requestMatchers("/api/roles/**").hasAuthority("ADMIN")
+                                // Only the conference chair closes bidding and accepts/rejects papers
+                                .requestMatchers("/api/publish/**").hasAuthority("CONFERENCE")
+                                // Specific paper rules must stay above the general "/api/papers/**" rule
+                                .requestMatchers(HttpMethod.PUT, "/api/papers/**").hasAuthority("AUTHOR")
+                                .requestMatchers(HttpMethod.GET, "/api/papers/*/review").hasAuthority("CONFERENCE")
                                 .requestMatchers("/api/papers/**").hasAnyAuthority("AUTHOR", "REVIEWER", "CONFERENCE")
+                                // Only the conference chair allocates bids
+                                .requestMatchers(HttpMethod.PATCH, "/api/bids/accept/**", "/api/bids/reject/**", "/api/bids/cancel/**").hasAuthority("CONFERENCE")
                                 .requestMatchers("/api/bids/**").hasAnyAuthority("REVIEWER", "CONFERENCE")
+                                // Only reviewers write reviews; only the conference chair reads a paper's reviews here
+                                .requestMatchers(HttpMethod.POST, "/api/reviews").hasAuthority("REVIEWER")
+                                .requestMatchers(HttpMethod.PUT, "/api/reviews").hasAuthority("REVIEWER")
+                                .requestMatchers("/api/reviews/ready/**").hasAuthority("CONFERENCE")
                                 .requestMatchers("/api/reviews/**").hasAnyAuthority("AUTHOR", "REVIEWER", "CONFERENCE")
                                 .requestMatchers("/api/blacklist/**").hasAuthority("REVIEWER")
                                 .anyRequest().authenticated())

@@ -1,6 +1,7 @@
 package com.myapp.restapi.researchconference.Rest;
 
 import com.myapp.restapi.researchconference.DTO.BidDTO;
+import com.myapp.restapi.researchconference.Exception.IllegalAccessException;
 import com.myapp.restapi.researchconference.Restservice.Interface.BidRestService;
 import com.myapp.restapi.researchconference.Util.GetDataFromJWT;
 import com.myapp.restapi.researchconference.entity.Bid.Bid;
@@ -8,6 +9,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -45,7 +48,7 @@ public class BidRest {
     @GetMapping("bids/completed")
     public List<BidDTO> findMyCompletedBids(@RequestParam int pageNumber, HttpServletRequest request){
         int reviewerID = getDataFromJWT.getID(request);
-        return bidRestService.findMyAcceptedBid(reviewerID, pageNumber);
+        return bidRestService.findMyCompletedBid(reviewerID, pageNumber);
     }
 
     @GetMapping("bids/{reviewerID}/{status}")
@@ -60,8 +63,9 @@ public class BidRest {
 
 
     @PostMapping("bids")
-    public ResponseEntity<String> addBids(@RequestBody Bid bid) {
-        BidDTO temp = bidRestService.addBid(bid);
+    public ResponseEntity<String> addBids(@RequestBody Bid bid, HttpServletRequest request) {
+        int reviewerID = getDataFromJWT.getID(request);
+        BidDTO temp = bidRestService.addBid(bid, reviewerID);
         if (temp != null)
             return ResponseEntity.ok("Successfully Bid the Paper");
         else
@@ -69,8 +73,12 @@ public class BidRest {
     }
 
     @DeleteMapping("bids/{bidID}")
-    public ResponseEntity<String> deleteBids(@PathVariable int bidID) {
-        boolean success = bidRestService.deleteBid(bidID);
+    public ResponseEntity<String> deleteBids(@PathVariable int bidID, HttpServletRequest request) throws IllegalAccessException {
+        int reviewerID = getDataFromJWT.getID(request);
+        // The conference chair may remove any bid; a reviewer only their own
+        boolean isConference = SecurityContextHolder.getContext().getAuthentication().getAuthorities()
+                .contains(new SimpleGrantedAuthority("CONFERENCE"));
+        boolean success = bidRestService.deleteBid(bidID, reviewerID, isConference);
         if (success)
             return ResponseEntity.ok("Successfully Unbid");
         else

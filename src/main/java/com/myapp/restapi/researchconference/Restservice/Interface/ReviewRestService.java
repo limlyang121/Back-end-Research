@@ -19,8 +19,8 @@ public interface ReviewRestService {
     List<ReviewDTO> findCompletedReviewsByPaperID(int paperID);
 
 
-    Review addReview(Review review);
-    Review updateReview(Review review);
+    Review addReview(Review review, int reviewerID) throws IllegalAccessException;
+    Review updateReview(Review review, int reviewerID) throws IllegalAccessException;
 
 
 }

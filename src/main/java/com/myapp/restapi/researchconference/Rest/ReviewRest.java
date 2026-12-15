@@ -68,8 +68,9 @@ public class ReviewRest {
     }
 
     @PostMapping("reviews")
-    public ResponseEntity<String> addReviews(@RequestBody Review review) {
-        Review tempReview = reviewRestService.addReview(review);
+    public ResponseEntity<String> addReviews(@RequestBody Review review, HttpServletRequest request) throws IllegalAccessException {
+        int reviewerID = getDataFromJWT.getID(request);
+        Review tempReview = reviewRestService.addReview(review, reviewerID);
         if (tempReview != null)
             return ResponseEntity.ok("Successfully submit the Review");
         else
@@ -77,8 +78,9 @@ public class ReviewRest {
     }
 
     @PutMapping("reviews")
-    public ResponseEntity<String> updateReviews(@RequestBody Review review){
-        Review tempReview = reviewRestService.updateReview(review);
+    public ResponseEntity<String> updateReviews(@RequestBody Review review, HttpServletRequest request) throws IllegalAccessException {
+        int reviewerID = getDataFromJWT.getID(request);
+        Review tempReview = reviewRestService.updateReview(review, reviewerID);
         if (tempReview != null){
             return ResponseEntity.ok("Successfully update the Review");
         }else

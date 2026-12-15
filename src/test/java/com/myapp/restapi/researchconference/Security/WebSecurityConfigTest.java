@@ -56,6 +56,23 @@ class WebSecurityConfigTest {
             "GET,    /api/reviews/myReviews,    AUTHOR REVIEWER CONFERENCE",
             "POST,   /api/blacklist,            REVIEWER",
             "GET,    /api/profile,              ADMIN AUTHOR REVIEWER CONFERENCE",
+            "DELETE, /api/users/10,             ADMIN",
+            "GET,    /api/publish/papers/final, CONFERENCE",
+            "PATCH,  /api/publish/ready/1,      CONFERENCE",
+            "PATCH,  /api/publish/accept/1,     CONFERENCE",
+            "PATCH,  /api/publish/reject/1,     CONFERENCE",
+            "POST,   /api/reviews,              REVIEWER",
+            "PUT,    /api/reviews,              REVIEWER",
+            "GET,    /api/reviews/ready/1,      CONFERENCE",
+            "GET,    /api/reviews/1/show,       AUTHOR REVIEWER CONFERENCE",
+            "PATCH,  /api/bids/accept/1,        CONFERENCE",
+            "PATCH,  /api/bids/reject/1,        CONFERENCE",
+            "PATCH,  /api/bids/cancel/1,        CONFERENCE",
+            "DELETE, /api/bids/1,               REVIEWER CONFERENCE",
+            "POST,   /api/bids,                 REVIEWER CONFERENCE",
+            "PUT,    /api/papers/1,             AUTHOR",
+            "GET,    /api/papers/1,             AUTHOR REVIEWER CONFERENCE",
+            "GET,    /api/papers/1/review,      CONFERENCE",
     })
     void onlyAllowedRolesReachEndpoint(String method, String path, String allowedRoles) {
         List<String> allowed = Arrays.asList(allowedRoles.split(" "));

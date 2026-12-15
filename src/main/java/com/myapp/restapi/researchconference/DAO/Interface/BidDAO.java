@@ -12,7 +12,7 @@ public interface BidDAO {
 
     long findMyTotalAcceptedBid(int reviewerID);
     List<Bid> findMyAcceptedBid(int reviewerID, int pageNumber);
-    List<Bid> findMyCompletedBid(int reviewerID);
+    List<Bid> findMyCompletedBid(int reviewerID, int pageNumber);
 
     List<Bid> findReadyPapersBid();
 

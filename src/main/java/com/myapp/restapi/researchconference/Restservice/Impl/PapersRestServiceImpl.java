@@ -155,10 +155,16 @@ public class PapersRestServiceImpl implements PapersRestService {
 
     @Override
     @Transactional
-    public Paper update(Paper paper, int paperID) {
+    public Paper update(Paper paper, int paperID, int userID) throws IllegalAccessException {
         Optional<Paper> paperOptional = paperDAO.findPaperByID(paperID);
         if (paperOptional.isPresent()) {
             Paper tempPaper = paperOptional.get();
+            if (tempPaper.getPaperInfo().getAuthorID().getId() != userID) {
+                throw new IllegalAccessException("Can't update other user Papers");
+            }
+            // The body can't change the author or which paper_info row gets updated
+            paper.getPaperInfo().setPaperID(tempPaper.getPaperInfo().getPaperID());
+            paper.getPaperInfo().setAuthorID(tempPaper.getPaperInfo().getAuthorID());
             tempPaper.setPaperInfo(paper.getPaperInfo());
             return paperDAO.updatePaper(tempPaper);
         } else {

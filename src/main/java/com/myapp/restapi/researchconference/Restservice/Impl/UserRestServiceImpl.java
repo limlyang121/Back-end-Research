@@ -148,7 +148,7 @@ public class UserRestServiceImpl implements UserRestService {
         tempUser.setRole(tempRole);
         tempUser.setActive(user.getActive());
         tempUser.setUserdetails(user.getUserdetails());
-        tempUser.setPassword(user.getPassword());
+        // Password is not changed here (it was saved unhashed); "reset/password" changes it
         boolean success = false;
 
         tempUser = userRepo.save(tempUser);
@@ -196,6 +196,9 @@ public class UserRestServiceImpl implements UserRestService {
     @Override
     @Transactional
     public void delete(int userID) {
+        if (userID > 0 && userID <= 4){
+            throw new PrivilegesUserException("Can't delete user id 1 to 4");
+        }
         userRepo.delete(userID);
     }
 

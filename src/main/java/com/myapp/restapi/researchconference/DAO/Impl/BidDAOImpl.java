@@ -72,11 +72,13 @@ public class BidDAOImpl implements BidDAO {
     }
 
     @Override
-    public List<Bid> findMyCompletedBid(int reviewerID) {
+    public List<Bid> findMyCompletedBid(int reviewerID, int pageNumber) {
         Session session = entityManager.unwrap(Session.class);
 
         Query<Bid> query = session.createQuery("From Bid where reviewer.reviewerID = :reviewerID and status = 'Complete'", Bid.class);
         query.setParameter("reviewerID", reviewerID);
+        query.setFirstResult((pageNumber - 1) * 5);
+        query.setMaxResults(5);
         return query.getResultList();
     }
 

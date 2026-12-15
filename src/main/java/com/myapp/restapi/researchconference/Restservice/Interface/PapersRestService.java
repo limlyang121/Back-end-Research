@@ -33,7 +33,7 @@ public interface PapersRestService {
 
     Paper add(MultipartFile file,Paper paper) throws IOException;
 
-    Paper update(Paper paper, int paperID);
+    Paper update(Paper paper, int paperID, int userID) throws IllegalAccessException;
     PaperDTO downloadPdf(int paperID);
     boolean deletePaper(int paperID, int userID) throws IllegalAccessException;
 
